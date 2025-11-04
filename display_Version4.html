@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>クイズ大会 観客用ディスプレイ</title>
+    <style>
+        body{background-color:#111;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin:0;padding:40px;overflow:hidden;display:flex;flex-direction:column;height:100vh}h1{font-size:3.5rem;margin-bottom:20px}.question-box{background:#1c1c1c;padding:40px;border-radius:20px;border:5px solid #ffd700;margin-bottom:25px;flex-shrink:0}.q-num{font-size:3rem;font-weight:700;color:#ffd700;margin-bottom:20px}.q-text{font-size:4.5rem;line-height:1.5;min-height:15vh;font-weight:700}.q-ans{font-size:4rem;color:#4caf50;margin-top:25px;font-weight:700}.scoreboard-container{flex-grow:1;display:flex;align-items:center;justify-content:center}.scoreboard{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:25px;width:100%}.player{background:#222;padding:25px;border-radius:15px;text-align:center;border:4px solid #444;transition:all .3s ease}.player-name{font-size:2.5rem;font-weight:700;margin-bottom:15px}.player-score{font-size:4rem;font-weight:700;color:#ffd700}.player-status-text{font-size:3.5rem;font-weight:700;color:#ffd700;display:inline-block;margin-top:10px}.hidden{display:none!important}.player.qualified{background:rgba(255,215,0,.2);border-color:gold}.player.eliminated{opacity:.4;filter:grayscale(.8)}@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}.player.pending{animation:pulse 1.5s ease-in-out infinite;border-color:#ffd700!important}.player.danger-reach{animation:pulse 1.2s ease-in-out infinite;border-color:#dc3545!important}
+    </style>
+</head>
+<body>
+    <h1 id="tournamentName">クイズ大会</h1>
+    <div id="mainContent" class="hidden">
+        <div id="questionBox" class="question-box">
+            <div id="qNum" class="q-num"></div>
+            <div id="qText" class="q-text"></div>
+            <div id="qAns" class="q-ans hidden"></div>
+        </div>
+        <div class="scoreboard-container">
+            <div id="scoreboard" class="scoreboard"></div>
+        </div>
+    </div>
+    <div id="waitingMessage">
+        <h1 style="text-align: center; margin-top: 20vh;">大会の開始を待っています...</h1>
+        <p style="text-align: center; color: #888;">（大会IDが見つからないか、まだ大会が始まっていません）</p>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script>
+        const firebaseConfig={apiKey:"AIzaSyDWhLPpbJh7wQrMgnNt1BXLH82JYggQSxE",authDomain:"quiz-tournament-sync.firebaseapp.com",projectId:"quiz-tournament-sync",storageBucket:"quiz-tournament-sync.appspot.com",messagingSenderId:"412053851603",appId:"1:412053851603:web:04550f3d7530092a77b326"};firebase.initializeApp(firebaseConfig);const db=firebase.firestore();function $(id){return document.getElementById(id)}function escapeHtml(s){return s?String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"):""}const tid=new URLSearchParams(window.location.search).get("tid");if(tid){const tournamentDoc=db.collection("tournaments").doc(tid);tournamentDoc.onSnapshot(doc=>{if(!doc.exists||"score"!==doc.data().appState)return $("mainContent").classList.add("hidden"),void $("waitingMessage").classList.remove("hidden");$("mainContent").classList.remove("hidden"),$("waitingMessage").classList.add("hidden");const data=doc.data(),{players:players=[],shuffledQuestions:shuffledQuestions=[],rounds:rounds=[],gameState:gameState={},currentRoundIndex:currentRoundIndex=0,currentStageIndex:currentStageIndex=0,currentQuestionIndex:currentQuestionIndex=0,showingAnswer:showingAnswer=!1,tournamentName:tournamentName="クイズ大会"}=data;$("tournamentName").textContent=tournamentName;const q=shuffledQuestions[currentQuestionIndex];q?($("qNum").textContent=`問題 ${currentQuestionIndex+1}`,$("qText").textContent=q.question,$("qAns").textContent=`A. ${q.answer}`):($("qText").textContent="問題の終端です。"),$("questionBox").classList.toggle("hidden",!q),$("qAns").classList.toggle("hidden",!showingAnswer);const board=$("scoreboard"),stage=rounds[currentRoundIndex]?.stages[currentStageIndex];if(stage){board.innerHTML=stage.players.map(pid=>{const p=players.find(x=>x.id===pid),st=gameState[pid]||{},isFinal=rounds[currentRoundIndex]?.name.match(/Final|決勝/i);if(!p)return"";let statusClass="",statusText=null;return"qualified"===st.status?(statusClass="qualified",statusText=isFinal?"🏆 優勝 🏆":"✅ 勝ち抜け"):"eliminated"===st.status?statusClass="eliminated":isPlayerInDanger(st,stage)?statusClass="danger-reach":isPlayerInReach(st,stage)&&(statusClass="pending"),`\n                <div class="player ${statusClass}">\n                    <div class="player-name">${escapeHtml(p.name)}</div>\n                    ${statusText?`<br><span class="player-status-text">${statusText}</span>`:`<div class="player-score">${getScoreDisplay(st,stage)}</div>`}\n                </div>\n            `}).join("")}else board.innerHTML=""})}else $("waitingMessage").innerHTML="<h1>URLに大会IDが指定されていません。</h1><p>例: `display.html?tid=大会ID`</p>";function getScoreDisplay(st,stage){if(!stage)return"";switch(stage.rule){case"paper":return null!=st.paperScore?`${st.paperScore}位`:"---";case"nomx":case"n_by_m":return`○${st.correct||0} ✕${st.wrong||0}`;case"updown":return`誤:${st.updownWrongCount||0}/点:${st.points||0}`;default:return`○${st.correct||0} ✕${st.wrong||0}`}}function isPlayerInReach(st,stage){if(!stage||"playing"!==st.status)return!1;const rule=stage.rule;switch(rule){case"nomx":return stage.correctToWin>0&&(st.correct||0)===stage.correctToWin-1;case"updown":return stage.target>0&&(st.points||0)===stage.target-1;default:return!1}}function isPlayerInDanger(st,stage){if(!stage||"playing"!==st.status)return!1;const rule=stage.rule;switch(rule){case"nomx":return stage.wrongToLose>0&&(st.wrong||0)===stage.wrongToLose-1;case"updown":return(st.updownWrongCount||0)===(stage.elimAfter||2)-1;default:return!1}}
+    </script>
+</body>
+</html>

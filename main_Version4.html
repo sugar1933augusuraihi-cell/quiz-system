@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>クイズ大会システム (運営用)</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#111;min-height:100vh;padding:20px;color:#fff}
+    .container{max-width:1400px;margin:0 auto}
+    .card{background:#222;border-radius:15px;padding:20px;margin-bottom:20px;border:1px solid #444}
+    h1,h2,h3,h4{color:#fff}
+    h1{font-size:2rem;margin-bottom:10px;text-align:center}
+    h2{font-size:1.5rem;margin-bottom:15px}
+    h3{font-size:1.2rem;margin:15px 0 10px;color:#ffd700}
+    h4{font-size:1rem;margin-bottom:8px;color:#ffd700}
+    .btn{background:#333;color:#fff;border:1px solid #555;padding:12px 24px;border-radius:8px;font-size:16px;cursor:pointer;margin:5px;font-weight:700;transition:all .3s}
+    .btn:hover{background:#444;border-color:#777}
+    .btn:active{transform:scale(.95)}
+    .btn:disabled{background:#222;color:#666;cursor:not-allowed;border-color:#444}
+    .btn-primary{background:#007bff;border-color:#007bff}.btn-success{background:#28a745;border-color:#28a745}.btn-danger{background:#dc3545;border-color:#dc3545}.btn-warning{background:#ffc107;border-color:#ffc107;color:#111}.btn-purple{background:#6f42c1;border-color:#6f42c1}.btn-gray{background:#6c757d;border-color:#6c757d}
+    input,select,textarea{padding:10px;border-radius:8px;border:1px solid #555;background:#1a1a1a;color:#fff;font-size:16px;margin:5px;width:100%;}
+    select option{background:#333;color:#fff}input::placeholder{color:#888}
+    .question-header{background:#1c1c1c;padding:30px;border-radius:15px;border:3px solid #ffd700;min-height:150px}
+    .question-number{font-size:1.5rem;font-weight:700;color:#ffd700;margin-bottom:15px}
+    .question-text{font-size:2rem;line-height:1.6;margin-bottom:20px;font-weight:700}
+    .answer-section{background:rgba(0,0,0,.4);padding:20px;border-radius:10px;margin-top:15px}
+    .answer-label{font-size:1.3rem;font-weight:700;color:#28a745;margin-bottom:10px}
+    .answer-text{font-size:1.8rem;font-weight:700;color:#ffd700}
+    .hidden{display:none!important}
+    .flex{display:flex;flex-wrap:wrap;gap:10px}
+    .grid-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+    .status-qualified{background:rgba(255,215,0,.2)!important;border:3px solid gold!important}
+    .status-eliminated{opacity:.5;filter:grayscale(.8)}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+    .status-pending{animation:pulse 1.5s ease-in-out infinite;border:3px solid #ffd700!important}
+    .status-danger-reach{animation:pulse 1.2s ease-in-out infinite;border:3px solid #dc3545!important}
+    .settings-section{background:#2a2a2a;padding:15px;border-radius:10px;margin:15px 0}
+    .scoreboard-horizontal{display:flex;gap:10px;overflow-x:auto;padding:20px 0}
+    .player-card{background:#2a2a2a;border-radius:10px;padding:15px;min-width:180px;text-align:center;border:3px solid #444}
+    .player-name-card{font-size:1.3rem;font-weight:700;margin:10px 0}
+    .player-score-card{font-size:2rem;font-weight:700;margin-top:10px}
+    .player-buttons{margin-top:10px;display:flex;flex-direction:column;gap:5px}
+    .qualified-list{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    .qualified-item{background:#333;padding:8px 10px;border-radius:8px;border:2px solid rgba(255,215,0,.3);font-weight:700}
+    .small{font-size:.9rem;color:#ccc}
+    .paper-rank-card{background:#2a2a2a;padding:12px;border-radius:8px;border:1px solid #444;margin-top:12px}
+    .paper-rank-item{padding:6px 8px;border-radius:6px;background:#333;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+    .qt-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.7);display:flex;align-items:center;justify-content:center;z-index:3000}
+    .qt-modal{background:#1c1c1c;padding:18px;border-radius:10px;max-width:720px;width:95%;color:#fff;border:1px solid #444}
+    .qt-modal h3{margin-bottom:8px;color:#ffd700}
+    .qt-modal .qt-modal-body{margin-bottom:12px;max-height:70vh;overflow-y:auto}
+    .qt-modal .qt-modal-actions{display:flex;gap:8px;justify-content:flex-end}
+    .qt-input{width:100%;padding:8px;border-radius:6px;border:1px solid #555;background:#2a2a2a;color:#fff}
+  </style>
+</head>
+<body>
+  <div class="container" id="app">
+    <!-- Login Screen -->
+    <div id="loginScreen">
+      <div class="card" style="max-width: 500px; margin: 40px auto;">
+        <h1>クイズ大会システム</h1>
+        <div class="settings-section">
+          <h3>大会IDで接続</h3>
+          <p class="small" style="margin-bottom: 10px;">大会を識別するためのIDを入力してください。（例: quiz2025）</p>
+          <input type="text" id="tournamentIdInput" placeholder="大会IDを入力" value="live">
+          <button class="btn btn-primary" onclick="connectToTournament()">接続</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Setup Screen (設定部分) -->
+    <div id="setupScreen" class="hidden">
+      <div class="card">
+        <h1>🎯 クイズ大会設定</h1>
+        
+        <div class="settings-section">
+            <h3>🔗 共有用URL</h3>
+            <p class="small" style="margin-bottom: 10px;">各担当者に以下のURLを共有してください。</p>
+            <div>
+                <strong>観客用画面:</strong>
+                <input type="text" id="displayUrl" readonly style="background: #111;">
+            </div>
+            <div style="margin-top: 10px;">
+                <strong>司会者用画面:</strong>
+                <input type="text" id="mcUrl" readonly style="background: #111;">
+            </div>
+        </div>
+
+        <h2>大会名</h2>
+        <input type="text" id="tournamentNameInput" onchange="updateTournamentName(this.value)">
+
+        <div class="settings-section">
+          <h3>🎮 ラウンド・ステージ設定</h3>
+          <div class="flex" style="align-items:center;">
+            <label>ラウンド数:</label>
+            <input type="number" id="roundCount" min="1" max="20" style="width:80px" onchange="updateRoundsFromInput()">
+          </div>
+          <div id="roundSettings"></div>
+        </div>
+
+        <div class="settings-section">
+          <h3>📁 問題インポートと管理</h3>
+          <input type="file" id="excelFile" accept=".xlsx,.xls" multiple>
+          <div style="margin-top:10px;">インポート済み: <span id="questionCount">0</span>問</div>
+          <div style="margin-top: 15px;" class="flex">
+            <button class="btn btn-purple" onclick="shuffleQuestions()">🎲 問題シャッフル</button>
+          </div>
+        </div>
+        
+        <div class="settings-section">
+          <h3>👤 参加者登録</h3>
+          <div class="flex" style="align-items: stretch;">
+            <input type="text" id="playerName" placeholder="参加者名" style="flex-grow: 1;">
+            <button class="btn btn-primary" onclick="addPlayer()">追加</button>
+          </div>
+           <div style="margin-top:10px;">
+            <label>参加者インポート (Excel):</label>
+            <input type="file" id="playerExcel" accept=".xlsx,.xls">
+            <div style="font-size:.9rem;opacity:.9;">Excelは (名前) の1列目を利用します。</div>
+          </div>
+          <div id="playerList" class="grid-2" style="margin-top:15px"></div>
+        </div>
+
+        <div style="text-align:center;margin-top:30px">
+          <button class="btn btn-success" style="font-size:20px;padding:15px 40px" onclick="startGame()">🎮 スコア入力画面へ移動</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Score Input Screen (スコア入力部分) -->
+    <div id="scoreScreen" class="hidden">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:15px">
+          <div>
+            <h1 id="displayTournamentName"></h1>
+            <div style="font-size:1.5rem;color:#ffd700" id="currentStageDisplay"></div>
+          </div>
+          <div class="flex">
+            <button class="btn btn-gray" onclick="toggleSettings()">⚙️ 設定</button>
+            <button class="btn btn-warning" onclick="showStageManagement()">📊 ステージ管理</button>
+            <button id="undoBtn" class="btn btn-danger" onclick="undoLastAction()" title="直前の得点操作を取り消す" disabled>一手戻す</button>
+          </div>
+        </div>
+
+        <div id="paperQuizSection" class="card hidden">
+            <h2>📝 ペーパークイズ結果入力</h2>
+            <div id="paperInputArea"></div>
+            <button class="btn btn-success" onclick="finishPaperQuiz()">結果を確定して次へ</button>
+        </div>
+
+        <div id="questionHeader" class="question-header">
+          <div class="question-number" id="questionNumberTop"></div>
+          <div class="question-text" id="questionTextTop"></div>
+          <div id="answerSection" class="answer-section hidden">
+            <div class="answer-label">💡 解答:</div>
+            <div class="answer-text" id="answerTextTop"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="settingsPanel" class="card hidden">
+        <div class="flex">
+          <button class="btn" onclick="previousQuestion()">⬅️ 前の問題</button>
+          <button class="btn btn-success" onclick="nextQuestion()">次の問題 ➡️</button>
+          <button class="btn btn-warning" onclick="toggleAnswer()">💡 解答 表示/非表示</button>
+          <button class="btn btn-gray" onclick="backToSetup()">設定に戻る</button>
+        </div>
+      </div>
+
+      <div id="stageManagementPanel" class="card hidden">
+        <h2>📊 ステージ管理</h2>
+        <div id="stageManagementContent"></div>
+      </div>
+
+      <div class="card">
+        <div class="scoreboard-horizontal" id="scoreboard"></div>
+        <h3 style="color:#ffd700; margin-top: 8px;">🏅 勝ち抜け順（当ステージ）</h3>
+        <div id="qualifiedOrder" class="qualified-list"></div>
+      </div>
+    </div>
+  </div>
+  
+  <div id="qtModalRoot" style="display:none;"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+  <script>
+    // ▼▼▼ ここからスクリプト開始 ▼▼▼
+    const firebaseConfig = {
+        apiKey: "AIzaSyDWhLPpbJh7wQrMgnNt1BXLH82JYggQSxE",
+        authDomain: "quiz-tournament-sync.firebaseapp.com",
+        projectId: "quiz-tournament-sync",
+        storageBucket: "quiz-tournament-sync.appspot.com",
+        messagingSenderId: "412053851603",
+        appId: "1:412053851603:web:04550f3d7530092a77b326"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    let tournamentDoc = null;
+    let isUpdatingFromFirebase = false;
+
+    // --- Local State (will be synced with Firebase) ---
+    let players = [];
+    let questions = [];
+    let shuffledQuestions = [];
+    let rounds = [];
+    let gameState = {};
+    let currentRoundIndex = 0;
+    let currentStageIndex = 0;
+    let currentQuestionIndex = 0;
+    let showingAnswer = false;
+    let isShuffled = false;
+    let appState = 'login';
+    let tournamentName = 'クイズ大会';
+    let undoState = null;
+    
+    const rulePresets = {
+      'paper': { name:'ペーパークイズ', description:'順位で判定するペーパークイズ' },
+      'nomx': { name:'N○M✕', description:'N回の正解で勝ち抜け、M回の誤答で失格' },
+      'updown': { name:'Up-Down', description:'1回目の誤答で点数が0、指定回数で失格（正解で+1）' },
+      // ... Add more rules from v36 as needed
+    };
+
+    // --- Helper Functions ---
+    function $(id) { return document.getElementById(id); }
+    function escapeHtml(s) { return s ? String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : ''; }
+
+    // --- Main Connection and Sync Logic ---
+    function connectToTournament() {
+        const tournamentId = $('tournamentIdInput').value.trim();
+        if (!tournamentId) {
+            alert('大会IDを入力してください。');
+            return;
+        }
+
+        tournamentDoc = db.collection('tournaments').doc(tournamentId);
+
+        const baseUrl = window.location.href.split('?')[0].split('/').slice(0, -1).join('/') + '/';
+        $('displayUrl').value = `${baseUrl}display.html?tid=${tournamentId}`;
+        $('mcUrl').value = `${baseUrl}mc.html?tid=${tournamentId}`;
+
+        tournamentDoc.onSnapshot(doc => {
+            isUpdatingFromFirebase = true;
+            if (doc.exists) {
+                const data = doc.data();
+                players = data.players || [];
+                questions = data.questions || [];
+                shuffledQuestions = data.shuffledQuestions || [];
+                rounds = data.rounds || [];
+                gameState = data.gameState || {};
+                currentRoundIndex = data.currentRoundIndex || 0;
+                currentStageIndex = data.currentStageIndex || 0;
+                currentQuestionIndex = data.currentQuestionIndex || 0;
+                showingAnswer = data.showingAnswer || false;
+                isShuffled = data.isShuffled || false;
+                appState = data.appState || 'setup';
+                tournamentName = data.tournamentName || 'クイズ大会';
+            } else {
+                initializeAppState();
+                saveStateToFirebase();
+            }
+            updateUI();
+            setTimeout(() => { isUpdatingFromFirebase = false; }, 100);
+        });
+    }
+
+    function saveStateToFirebase() {
+        if (isUpdatingFromFirebase || !tournamentDoc) return;
+        const data = {
+            players, questions, shuffledQuestions, rounds, gameState,
+            currentRoundIndex, currentStageIndex, currentQuestionIndex,
+            showingAnswer, isShuffled, appState, tournamentName
+        };
+        tournamentDoc.set(data, { merge: true }).catch(err => console.error("Firebase save failed:", err));
+    }
+
+    function initializeAppState() {
+        players = [];
+        questions = [];
+        shuffledQuestions = [];
+        rounds = [{ name: '1st Round', type: 'buzzer', stages: [{ name: 'Stage 1', rule: 'nomx', correctToWin: 7, wrongToLose: 3, qualifyCount: 4, players: [] }] }];
+        gameState = {};
+        currentRoundIndex = 0;
+        currentStageIndex = 0;
+        currentQuestionIndex = 0;
+        showingAnswer = false;
+        isShuffled = false;
+        appState = 'setup';
+        tournamentName = 'クイズ大会';
+    }
+
+    // --- UI Rendering ---
+    function updateUI() {
+        $('loginScreen').classList.toggle('hidden', appState !== 'login');
+        $('setupScreen').classList.toggle('hidden', appState !== 'setup');
+        $('scoreScreen').classList.toggle('hidden', appState !== 'score');
+        
+        if (appState === 'login') return;
+
+        $('tournamentNameInput').value = tournamentName;
+        $('displayTournamentName').textContent = tournamentName;
+
+        if (appState === 'setup') {
+            renderPlayerList();
+            renderRoundSettings();
+            $('questionCount').textContent = questions.length;
+            $('roundCount').value = rounds.length;
+        }
+
+        if (appState === 'score') {
+            renderScoreboard();
+            updateStageDisplay();
+            displayQuestion();
+            showQualifiedOrder();
+            renderStageManagement();
+            $('undoBtn').disabled = !undoState;
+        }
+    }
+    
+    function updateTournamentName(name) {
+        tournamentName = name;
+        saveStateToFirebase();
+    }
+
+    // --- Player Management ---
+    function renderPlayerList() {
+        const list = $('playerList');
+        list.innerHTML = players.map(p => `
+            <div style="background: #333; padding:10px; border-radius:8px; display: flex; justify-content: space-between; align-items: center;">
+                ${escapeHtml(p.name)}
+                <button class="btn btn-danger" style="padding: 5px 10px; width: auto;" onclick="removePlayer(${p.id})">✕</button>
+            </div>`).join('');
+    }
+
+    function addPlayer() {
+        const name = $('playerName').value.trim();
+        if (!name) return;
+        players.push({ id: Date.now(), name });
+        $('playerName').value = '';
+        saveStateToFirebase();
+    }
+
+    function removePlayer(id) {
+        if (!confirm('この参加者を削除しますか？')) return;
+        players = players.filter(p => p.id !== id);
+        // Also remove from all stages
+        rounds.forEach(r => r.stages.forEach(s => {
+            s.players = (s.players || []).filter(pid => pid !== id);
+        }));
+        saveStateToFirebase();
+    }
+    
+    $('playerExcel').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if(!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const wb = XLSX.read(data, { type:'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header:1 });
+          let count = 0;
+          for(let i=1; i<rows.length; i++){
+            const r = rows[i];
+            if(r && r[0]){
+              players.push({ id:Date.now()+i, name:String(r[0]) });
+              count++;
+            }
+          }
+          alert(`${count}名をインポートしました`);
+          saveStateToFirebase();
+        } catch(err) { alert('ファイル読み込み失敗: '+err.message); }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // --- Question Management ---
+    $('excelFile').addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        let allQuestions = [];
+        for (const file of files) {
+            const data = await file.arrayBuffer();
+            const wb = XLSX.read(data, { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+            const newQuestions = rows.slice(1).map(row => ({ question: row[0], answer: row[1] })).filter(q => q.question);
+            allQuestions.push(...newQuestions);
+        }
+        questions = allQuestions;
+        isShuffled = false;
+        shuffledQuestions = [];
+        alert(`${questions.length}問をインポートしました`);
+        saveStateToFirebase();
+    });
+
+    function shuffleQuestions() {
+        if (questions.length === 0) {
+            alert('問題がありません。');
+            return;
+        }
+        shuffledQuestions = [...questions].sort(() => Math.random() - 0.5);
+        isShuffled = true;
+        currentQuestionIndex = 0;
+        alert('問題をシャッフルしました。');
+        saveStateToFirebase();
+    }
+
+    // --- Round & Stage Settings ---
+    function renderRoundSettings() {
+      const container = $('roundSettings');
+      container.innerHTML = rounds.map((round, rIdx) => {
+        const stageHtml = round.stages.map((stage, sIdx) => `
+          <div style="background: #2a2a2a; padding:10px; margin:10px 0; border-radius:5px;">
+            <input type="text" value="${escapeHtml(stage.name)}" onchange="updateStageDetail(${rIdx}, ${sIdx}, 'name', this.value)" placeholder="ステージ名">
+            <select onchange="updateStageDetail(${rIdx}, ${sIdx}, 'rule', this.value)" style="width: auto;">
+              ${Object.keys(rulePresets).map(k => `<option value="${k}" ${stage.rule === k ? 'selected' : ''}>${rulePresets[k].name}</option>`).join('')}
+            </select>
+            <input type="number" value="${stage.qualifyCount || 1}" onchange="updateStageDetail(${rIdx}, ${sIdx}, 'qualifyCount', this.value)" placeholder="勝ち抜け" style="width: 100px;">
+            ${renderRuleParams(rIdx, sIdx, stage.rule)}
+          </div>
+        `).join('');
+
+        return `
+          <div class="card">
+            <input type="text" value="${escapeHtml(round.name)}" onchange="updateRoundName(${rIdx}, this.value)" placeholder="ラウンド名">
+            <button class="btn" onclick="addStage(${rIdx})">ステージ追加</button>
+            ${stageHtml}
+          </div>
+        `;
+      }).join('');
+    }
+    
+    function renderRuleParams(rIdx, sIdx, rule) {
+        const stage = rounds[rIdx].stages[sIdx];
+        if (rule === 'nomx' || rule === 'updown') {
+            return `
+              <input type="number" value="${stage.correctToWin || ''}" onchange="updateStageDetail(${rIdx}, ${sIdx}, 'correctToWin', this.value)" placeholder="N○" style="width: 80px;">
+              <input type="number" value="${stage.wrongToLose || ''}" onchange="updateStageDetail(${rIdx}, ${sIdx}, 'wrongToLose', this.value)" placeholder="M✕" style="width: 80px;">
+            ` + (rule === 'updown' ? `<input type="number" value="${stage.elimAfter || ''}" onchange="updateStageDetail(${rIdx}, ${sIdx}, 'elimAfter', this.value)" placeholder="失格誤答数" style="width: 100px;">` : '');
+        }
+        return '';
+    }
+
+    function updateRoundsFromInput() {
+      const cnt = parseInt($('roundCount').value) || 1;
+      while (rounds.length > cnt) rounds.pop();
+      while (rounds.length < cnt) rounds.push({ name: `Round ${rounds.length + 1}`, type: 'buzzer', stages: [] });
+      saveStateToFirebase();
+    }
+    
+    function addStage(rIdx) {
+        rounds[rIdx].stages.push({ name: 'New Stage', rule: 'nomx', correctToWin: 7, wrongToLose: 3, qualifyCount: 1, players: [] });
+        saveStateToFirebase();
+    }
+
+    function updateRoundName(rIdx, name) {
+        rounds[rIdx].name = name;
+        saveStateToFirebase();
+    }
+
+    function updateStageDetail(rIdx, sIdx, key, value) {
+        const isNumber = ['qualifyCount', 'correctToWin', 'wrongToLose', 'elimAfter'].includes(key);
+        rounds[rIdx].stages[sIdx][key] = isNumber ? parseInt(value) : value;
+        saveStateToFirebase();
+    }
+
+    // --- Game Flow ---
+    function startGame() {
+        if (!isShuffled) {
+            alert('問題がシャッフルされていません。');
+            return;
+        }
+        if (rounds.length === 0 || rounds[0].stages.length === 0) {
+            alert('ステージが設定されていません。');
+            return;
+        }
+        
+        rounds[0].stages[0].players = players.map(p => p.id);
+        gameState = {};
+        players.forEach(p => {
+            gameState[p.id] = { correct: 0, wrong: 0, points: 0, status: 'playing' };
+        });
+        
+        currentRoundIndex = 0;
+        currentStageIndex = 0;
+        currentQuestionIndex = 0;
+        showingAnswer = false;
+        undoState = null;
+        appState = 'score';
+        
+        saveStateToFirebase();
+    }
+
+    function backToSetup() {
+        if (confirm('設定に戻りますか？現在のスコアはリセットされます。')) {
+            appState = 'setup';
+            saveStateToFirebase();
+        }
+    }
+
+    // --- Scoring Screen Logic ---
+    function renderScoreboard() {
+        const board = $('scoreboard');
+        const stage = rounds[currentRoundIndex]?.stages[currentStageIndex];
+        if (!stage || !stage.players) { board.innerHTML = ''; return; }
+
+        board.innerHTML = stage.players.map(pid => {
+            const p = players.find(x => x.id === pid);
+            const st = gameState[pid] || { correct: 0, wrong: 0, status: 'playing' };
+            if (!p) return '';
+            
+            let statusClass = '';
+            if (st.status === 'qualified') statusClass = 'status-qualified';
+            if (st.status === 'eliminated') statusClass = 'status-eliminated';
+
+            return `
+                <div class="player-card ${statusClass}">
+                    <div class="player-name-card">${escapeHtml(p.name)}</div>
+                    <div class="player-score-card">○${st.correct} ✕${st.wrong}</div>
+                    ${st.status === 'playing' ? `
+                        <div class="player-buttons">
+                            <button class="btn btn-success" style="width:100%" onclick="handleAnswer(${pid}, true)">○</button>
+                            <button class="btn btn-danger" style="width:100%" onclick="handleAnswer(${pid}, false)">✕</button>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+    }
+    
+    function showPaperQuiz(){
+      $('paperQuizSection').classList.remove('hidden');
+      const area = $('paperInputArea');
+      const stage = rounds[currentRoundIndex].stages[currentStageIndex];
+      area.innerHTML = (stage.players || []).map(pid => {
+        const p = players.find(x => x.id === pid);
+        return `<div><label>${p.name}: <input type="number" id="paper_${pid}" placeholder="順位"></label></div>`;
+      }).join('');
+    }
+
+    function finishPaperQuiz() {
+      const stage = rounds[currentRoundIndex].stages[currentStageIndex];
+      stage.players.forEach(pid => {
+        const score = parseInt($(`paper_${pid}`).value);
+        if (!isNaN(score)) {
+            gameState[pid].paperScore = score;
+            if (score <= stage.qualifyCount) gameState[pid].status = 'qualified';
+            else gameState[pid].status = 'eliminated';
+        }
+      });
+      $('paperQuizSection').classList.add('hidden');
+      saveStateToFirebase();
+    }
+    
+    function handleAnswer(playerId, isCorrect) {
+        undoState = JSON.parse(JSON.stringify({ gameState, currentQuestionIndex, rounds }));
+        
+        const state = gameState[playerId];
+        if (state.status !== 'playing') return;
+
+        const stage = rounds[currentRoundIndex].stages[currentStageIndex];
+        
+        if (isCorrect) state.correct = (state.correct || 0) + 1;
+        else state.wrong = (state.wrong || 0) + 1;
+
+        if (stage.rule === 'nomx') {
+            if (state.correct >= stage.correctToWin) state.status = 'qualified';
+            if (stage.wrongToLose > 0 && state.wrong >= stage.wrongToLose) state.status = 'eliminated';
+        } else if (stage.rule === 'updown') {
+             if (isCorrect) {
+                state.points = (state.points || 0) + 1;
+                if (state.points >= stage.correctToWin) state.status = 'qualified';
+             } else {
+                state.updownWrongCount = (state.updownWrongCount || 0) + 1;
+                if (state.updownWrongCount === 1) state.points = 0;
+                if (state.updownWrongCount >= stage.elimAfter) state.status = 'eliminated';
+             }
+        }
+        
+        // Auto-advance to next question if someone answered
+        nextQuestion();
+        saveStateToFirebase();
+    }
+    
+    function undoLastAction() {
+        if (!undoState) return;
+        gameState = undoState.gameState;
+        currentQuestionIndex = undoState.currentQuestionIndex;
+        rounds = undoState.rounds;
+        undoState = null;
+        saveStateToFirebase();
+    }
+
+    function displayQuestion() {
+        const q = shuffledQuestions[currentQuestionIndex];
+        if (q) {
+            $('questionNumberTop').textContent = `問題 ${currentQuestionIndex + 1}`;
+            $('questionTextTop').textContent = q.question;
+            $('answerTextTop').textContent = q.answer;
+        } else {
+            $('questionTextTop').textContent = '問題の終端です。';
+        }
+        $('answerSection').classList.toggle('hidden', !showingAnswer);
+    }
+    
+    function nextQuestion() {
+        if (currentQuestionIndex < shuffledQuestions.length - 1) {
+            currentQuestionIndex++;
+            showingAnswer = false;
+            saveStateToFirebase();
+        } else {
+            alert('全問題終了');
+        }
+    }
+    
+    function previousQuestion() {
+        if (currentQuestionIndex > 0) {
+            currentQuestionIndex--;
+            showingAnswer = false;
+            saveStateToFirebase();
+        }
+    }
+    
+    function toggleAnswer() {
+        showingAnswer = !showingAnswer;
+        saveStateToFirebase();
+    }
+    
+    function updateStageDisplay() {
+        const round = rounds[currentRoundIndex];
+        const stage = round?.stages[currentStageIndex];
+        if (round && stage) {
+            $('currentStageDisplay').textContent = `${round.name} - ${stage.name}`;
+        }
+        
+        $('paperQuizSection').classList.add('hidden');
+        if (stage && stage.rule === 'paper' && appState === 'score') {
+            showPaperQuiz();
+        }
+    }
+    
+    function showQualifiedOrder() {
+        const list = $('qualifiedOrder');
+        const stage = rounds[currentRoundIndex]?.stages[currentStageIndex];
+        if (!stage) { list.innerHTML = ''; return; }
+        
+        const qualifiedPids = (stage.players || []).filter(pid => gameState[pid]?.status === 'qualified');
+        list.innerHTML = qualifiedPids.map(pid => {
+            const p = players.find(x => x.id === pid);
+            return `<div class="qualified-item">${escapeHtml(p?.name)}</div>`;
+        }).join('');
+    }
+    
+    function renderStageManagement() {
+      const content = $('stageManagementContent');
+      content.innerHTML = rounds.map((round, rIdx) => {
+        const stageButtons = round.stages.map((stage, sIdx) => 
+          `<button class="btn" onclick="moveToStage(${rIdx}, ${sIdx})">${stage.name}</button>`
+        ).join('');
+        return `<div class="card"><h4>${round.name}</h4>${stageButtons}</div>`;
+      }).join('');
+    }
+    
+    function moveToStage(rIdx, sIdx) {
+        if (!confirm(`ステージ「${rounds[rIdx].stages[sIdx].name}」に移動しますか？`)) return;
+        currentRoundIndex = rIdx;
+        currentStageIndex = sIdx;
+        const stage = rounds[rIdx].stages[sIdx];
+        if (!stage.players || stage.players.length === 0) {
+            // Automatically assign qualified from previous stage if empty
+            if (rIdx > 0 || sIdx > 0) {
+                const prevSIdx = sIdx > 0 ? sIdx - 1 : rounds[rIdx-1].stages.length - 1;
+                const prevRIdx = sIdx > 0 ? rIdx : rIdx - 1;
+                const prevStage = rounds[prevRIdx].stages[prevSIdx];
+                stage.players = (prevStage.players || []).filter(pid => gameState[pid]?.status === 'qualified');
+                // Reset states for the new stage
+                stage.players.forEach(pid => {
+                    gameState[pid] = { correct: 0, wrong: 0, points: 0, status: 'playing' };
+                });
+            }
+        }
+        saveStateToFirebase();
+    }
+    
+    function showStageManagement() {
+        $('stageManagementPanel').classList.toggle('hidden');
+    }
+    
+    function toggleSettings() {
+        $('settingsPanel').classList.toggle('hidden');
+    }
+
+    // --- Initial Call ---
+    updateUI();
+  </script>
+</body>
+</html>

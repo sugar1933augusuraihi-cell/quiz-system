@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>クイズ大会 司会者用</title>
+    <style>
+        body{background-color:#1a1a1a;color:#e0e0e0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;margin:0;padding:30px;font-size:1.4rem;line-height:1.7}.container{max-width:900px;margin:0 auto}.card{background:#2c2c2c;border-radius:12px;padding:25px;margin-bottom:25px;border:1px solid #444}h1,h2{color:#fff;border-bottom:2px solid #ffd700;padding-bottom:10px;margin-bottom:15px}h1{font-size:2rem}h2{font-size:1.5rem}.q-text{font-size:2rem;font-weight:700;margin-bottom:15px;color:#fff}.q-ans{font-size:1.8rem;color:#4caf50;font-weight:700}.prompt{background:#ffd700;color:#111;font-size:2.2rem;font-weight:700;text-align:center;padding:30px;border-radius:15px;animation:pulse 2s infinite}@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,215,0,.7)}70%{box-shadow:0 0 0 20px rgba(255,215,0,0)}100%{box-shadow:0 0 0 0 rgba(255,215,0,0)}}.hidden{display:none}
+    </style>
+</head>
+<body>
+    <div id="mainContent" class="container hidden">
+        <h1>司会者用進行ボード</h1>
+        <div id="prompt-card" class="card prompt hidden">
+            <div id="prompt-text"></div>
+        </div>
+        <div class="card">
+            <h2>現在の問題</h2>
+            <div id="q-num" style="color: #ffd700; font-weight: bold;"></div>
+            <div id="q-text" class="q-text">待機中...</div>
+            <hr style="border-color: #555; margin: 15px 0;">
+            <div id="q-ans" class="q-ans"></div>
+        </div>
+    </div>
+    <div id="waitingMessage">
+        <h1 style="text-align: center; margin-top: 20vh;">接続待機中...</h1>
+        <p style="text-align: center; color: #888;">（URLに正しい大会IDが設定されているか確認してください）</p>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    <script>
+        const firebaseConfig={apiKey:"AIzaSyDWhLPpbJh7wQrMgnNt1BXLH82JYggQSxE",authDomain:"quiz-tournament-sync.firebaseapp.com",projectId:"quiz-tournament-sync",storageBucket:"quiz-tournament-sync.appspot.com",messagingSenderId:"412053851603",appId:"1:412053851603:web:04550f3d7530092a77b326"};firebase.initializeApp(firebaseConfig);const db=firebase.firestore();function $(id){return document.getElementById(id)}const tid=new URLSearchParams(window.location.search).get("tid");if(tid){const tournamentDoc=db.collection("tournaments").doc(tid);tournamentDoc.onSnapshot(doc=>{if(!doc.exists)return $("mainContent").classList.add("hidden"),void $("waitingMessage").classList.remove("hidden");$("mainContent").classList.remove("hidden"),$("waitingMessage").classList.add("hidden");const data=doc.data(),{appState:appState="setup",shuffledQuestions:shuffledQuestions=[],currentQuestionIndex:currentQuestionIndex=0,showingAnswer:showingAnswer=!1}=data;if("setup"===appState)return $("q-text").textContent="大会開始待機中...",$("q-ans").textContent="",void($("q-num").textContent="");const q=shuffledQuestions[currentQuestionIndex];q?($("q-num").textContent=`問題 ${currentQuestionIndex+1}`,$("q-text").textContent=q.question,$("q-ans").textContent=`A. ${q.answer}`):($("q-num").textContent="",$("q-text").textContent="問題の終端です。",$("q-ans").textContent="");const promptCard=$("prompt-card"),promptText=$("prompt-text");showingAnswer?(promptCard.classList.remove("hidden"),promptText.textContent="正誤判定を行い、次の問題へ進んでください"):promptCard.classList.add("hidden")})}else $("waitingMessage").innerHTML="<h1>URLに大会IDが指定されていません。</h1><p>例: `mc.html?tid=大会ID`</p>";
+    </script>
+</body>
+</html>
